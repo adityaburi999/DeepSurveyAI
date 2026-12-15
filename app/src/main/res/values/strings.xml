@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DeepSurvey AI</string>
+    <string name="accessibility_service_label">DeepSurvey AI Screen Assistant</string>
+    <string name="accessibility_service_description">Reads survey questions on screen and performs permitted navigation when DeepSurvey AI automation is active.</string>
+</resources>

@@ -1,0 +1,90 @@
+package com.deepsurvey.ai
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.deepsurvey.ai.ui.screens.DashboardScreen
+import com.deepsurvey.ai.ui.screens.LogsScreen
+import com.deepsurvey.ai.ui.screens.ProfileScreen
+import com.deepsurvey.ai.ui.screens.SettingsScreen
+import com.deepsurvey.ai.ui.theme.DeepSurveyTheme
+import com.deepsurvey.ai.ui.viewmodel.MainViewModel
+
+class MainActivity : ComponentActivity() {
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        setContent {
+            DeepSurveyTheme {
+                val vm: MainViewModel = viewModel()
+                var selectedTab by remember { mutableIntStateOf(0) }
+
+                val tabs = listOf(
+                    "Dashboard" to Icons.Default.Dashboard,
+                    "Profile" to Icons.Default.Person,
+                    "Logs" to Icons.Default.List,
+                    "Settings" to Icons.Default.Settings
+                )
+
+                Scaffold(
+                    bottomBar = {
+                        NavigationBar {
+                            tabs.forEachIndexed { index, (title, icon) ->
+                                NavigationBarItem(
+                                    selected = selectedTab == index,
+                                    onClick = { selectedTab = index },
+                                    icon = { Icon(icon, contentDescription = title) },
+                                    label = { Text(title) }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(innerPadding)) {
+                        when (selectedTab) {
+                            0 -> DashboardScreen(vm)
+                            1 -> ProfileScreen(vm)
+                            2 -> LogsScreen(vm)
+                            3 -> SettingsScreen(vm)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

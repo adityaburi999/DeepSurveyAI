@@ -1,0 +1,4 @@
+-keep class com.deepsurvey.ai.data.remote.** { *; }
+-keep class com.deepsurvey.ai.data.local.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*

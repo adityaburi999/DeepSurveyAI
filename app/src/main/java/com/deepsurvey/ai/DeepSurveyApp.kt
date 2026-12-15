@@ -1,0 +1,54 @@
+package com.deepsurvey.ai
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import com.deepsurvey.ai.data.local.ProfileDatabase
+import com.deepsurvey.ai.data.local.SecureStorage
+import com.deepsurvey.ai.data.remote.DeepSeekClient
+import com.deepsurvey.ai.domain.ai.SurveyAnalyzer
+
+class DeepSurveyApp : Application() {
+
+    lateinit var database: ProfileDatabase
+        private set
+    lateinit var storage: SecureStorage
+        private set
+    lateinit var deepSeekClient: DeepSeekClient
+        private set
+    lateinit var analyzer: SurveyAnalyzer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        database = ProfileDatabase.getInstance(this)
+        storage = SecureStorage(this)
+        deepSeekClient = DeepSeekClient()
+        analyzer = SurveyAnalyzer(deepSeekClient, storage)
+        createNotificationChannels()
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_AUTOMATION,
+                "DeepSurvey Automation",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Persistent status for 24/7 survey monitoring"
+            }
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    companion object {
+        const val CHANNEL_AUTOMATION = "deepsurvey_automation"
+
+        @Volatile
+        lateinit var instance: DeepSurveyApp
+            private set
+    }
+}
