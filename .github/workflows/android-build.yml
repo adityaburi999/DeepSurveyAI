@@ -27,10 +27,13 @@ jobs:
           gradle-version: '8.9'
 
       - name: Decode Persistent Signing Keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "${{ runner.temp }}/signing.jks"
-          echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/signing.jks" >> $GITHUB_ENV
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "${{ runner.temp }}/signing.jks"
+            echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/signing.jks" >> $GITHUB_ENV
+          fi
 
       - name: Run Unit Tests
         run: gradle testDebugUnitTest --no-daemon
