@@ -65,8 +65,8 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by remember { mutableIntStateOf(if (openBrowser) 1 else 0) }
 
                 val tabs = listOf(
-                    "Dashboard" to Icons.Default.Dashboard,
-                    "GameTame" to Icons.Default.Language,
+                    "Home" to Icons.Default.Dashboard,
+                    "Browser" to Icons.Default.Language,
                     "Profile" to Icons.Default.Person,
                     "Logs" to Icons.Default.List,
                     "Settings" to Icons.Default.Settings
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                                     selected = selectedTab == index,
                                     onClick = { selectedTab = index },
                                     icon = { Icon(icon, contentDescription = title) },
-                                    label = { Text(title) }
+                                    label = { Text(title, maxLines = 1, softWrap = false) }
                                 )
                             }
                         }

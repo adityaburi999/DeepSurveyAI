@@ -21,6 +21,8 @@ data class WebPageSnapshot(
     val options: List<String> = emptyList(),
     val hasTextInput: Boolean = false,
     val surveyLinks: List<String> = emptyList(),
+    val iframeUrls: List<String> = emptyList(),
+    val hasStartSurveyButton: Boolean = false,
     val pageHash: Int = 0
 )
 
@@ -33,7 +35,7 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
     suspend fun runStep(webView: WebView, onStatus: (String) -> Unit) {
         val app = DeepSurveyApp.instance
         val snapshot = extractDomSnapshot(webView) ?: run {
-            onStatus("Waiting for page DOM...")
+            onStatus("Loading page...")
             return
         }
 
@@ -49,7 +51,7 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
 
         if (snapshot.pageHash == lastProcessedHash && snapshot.pageHash != 0) {
             idleCycles++
-            if (idleCycles >= 6 && snapshot.question.isBlank()) {
+            if (idleCycles >= 8 && snapshot.question.isBlank() && snapshot.iframeUrls.isEmpty()) {
                 idleCycles = 0
                 visitNextConfiguredRoute(webView, onStatus)
             }
@@ -57,11 +59,23 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
         }
         idleCycles = 0
 
+        // Case 0: Cross-origin offerwall iframe (e.g. CPX Research, BitLabs) -> open directly with Referer
+        if (snapshot.question.isBlank() && snapshot.iframeUrls.isNotEmpty()) {
+            lastProcessedHash = snapshot.pageHash
+            val iframeUrl = snapshot.iframeUrls.first()
+            onStatus("Opening survey wall...")
+            log(LogLevel.INFO, "Browser", "Opened survey wall: ${iframeUrl.take(70)}")
+            withContext(Dispatchers.Main) {
+                webView.loadUrl(iframeUrl, mapOf("Referer" to snapshot.url))
+            }
+            return
+        }
+
         // Case 1: Active survey question detected
         if (snapshot.question.isNotBlank() && (snapshot.options.isNotEmpty() || snapshot.hasTextInput)) {
             lastProcessedHash = snapshot.pageHash
             app.storage.surveysDetected += 1
-            onStatus("AI analyzing: ${snapshot.question.take(40)}...")
+            onStatus("Thinking: ${snapshot.question.take(40)}...")
 
             val profile = withContext(Dispatchers.IO) { app.database.profileDao().getAll() }
             val result = app.analyzer.analyzeQuestion(snapshot.question, snapshot.options, profile)
@@ -75,32 +89,47 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
 
                 log(
                     LogLevel.AI_DECISION,
-                    "WebAgent",
-                    "Q: ${res.question} | Ans: $answer | Conf: ${res.confidence}"
+                    "AI Answer",
+                    "Question: ${snapshot.question.take(80)}\nPicked: $answer"
                 )
 
-                onStatus("Selecting: $answer")
+                onStatus("Clicking: $answer")
                 val acted = applyAnswerInDom(webView, answer, res.type == "text_input" && snapshot.hasTextInput)
                 if (acted && app.storage.autoClickNext) {
                     delay(app.storage.actionDelayMs)
-                    clickNextInDom(webView)
+                    val nextClicked = clickNextInDom(webView)
+                    if (nextClicked) {
+                        log(LogLevel.INFO, "Browser", "Selected '$answer' and clicked Next")
+                    }
                 } else if (!acted) {
-                    onStatus("Could not click '$answer' — retrying next scan")
+                    onStatus("Could not click '$answer' — retrying")
+                    log(LogLevel.WARN, "Browser", "Could not find clickable element for '$answer'")
                 }
             }.onFailure { err ->
                 val msg = err.message ?: "Unknown AI error"
                 onStatus("AI Error: ${msg.take(60)}")
-                log(LogLevel.ERROR, "WebAgent", "AI failure: $msg")
+                log(LogLevel.ERROR, "AI Error", msg)
             }
             return
         }
 
-        // Case 2: On GameTame listing / hub page -> open an available survey link
+        // Case 2: Offerwall / survey start button or survey card on current page
+        if (snapshot.hasStartSurveyButton) {
+            lastProcessedHash = snapshot.pageHash
+            val clicked = clickStartSurveyInDom(webView)
+            if (clicked) {
+                onStatus("Starting a survey...")
+                log(LogLevel.INFO, "Browser", "Clicked a survey card / Start button")
+                return
+            }
+        }
+
+        // Case 3: GameTame listing / hub page -> open an available survey link
         if (snapshot.surveyLinks.isNotEmpty()) {
             lastProcessedHash = snapshot.pageHash
             val target = snapshot.surveyLinks.first()
-            onStatus("Opening survey: ${target.take(45)}")
-            log(LogLevel.INFO, "WebAgent", "Navigating to survey link: $target")
+            onStatus("Opening survey page...")
+            log(LogLevel.INFO, "Browser", "Navigating to: ${target.take(70)}")
             withContext(Dispatchers.Main) {
                 webView.loadUrl(target)
             }
@@ -108,7 +137,7 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
         }
 
         lastProcessedHash = snapshot.pageHash
-        onStatus("Scanning GameTame (${snapshot.title.ifBlank { snapshot.url }.take(30)})...")
+        onStatus("Scanning: ${snapshot.title.ifBlank { snapshot.url }.take(35)}")
     }
 
     private suspend fun visitNextConfiguredRoute(webView: WebView, onStatus: (String) -> Unit) {
@@ -120,7 +149,7 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
 
         val nextUrl = routes[routeIndex % routes.size]
         routeIndex++
-        onStatus("Checking route: $nextUrl")
+        onStatus("Checking: $nextUrl")
         withContext(Dispatchers.Main) {
             webView.loadUrl(nextUrl)
         }
@@ -141,18 +170,32 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                         return docs;
                     }
                     const docs = getDocs();
-                    let bodyText = '';
                     let hasCaptcha = false;
                     let needsLogin = false;
                     let question = '';
                     let options = [];
                     let hasTextInput = false;
                     let surveyLinks = [];
+                    let iframeUrls = [];
+                    let hasStartSurveyButton = false;
                     const navWords = ['next', 'continue', 'submit', 'back', 'previous', 'login', 'sign in', 'register', 'menu', 'home', 'close', 'cancel'];
+
+                    // Detect cross-origin survey/offerwall iframes
+                    const allIframes = Array.from(document.querySelectorAll('iframe[src]'));
+                    for (const fr of allIframes) {
+                        const src = fr.src || '';
+                        const lowerSrc = src.toLowerCase();
+                        const rect = fr.getBoundingClientRect();
+                        if (src.startsWith('http') && rect.width >= 200 && rect.height >= 200 &&
+                            !lowerSrc.includes('recaptcha') && !lowerSrc.includes('hcaptcha') &&
+                            !lowerSrc.includes('turnstile') && !lowerSrc.includes('doubleclick') &&
+                            !lowerSrc.includes('googlesyndication')) {
+                            iframeUrls.push(src);
+                        }
+                    }
 
                     for (const doc of docs) {
                         const txt = (doc.body ? doc.body.innerText : '') || '';
-                        bodyText += ' ' + txt;
                         const lower = txt.toLowerCase();
                         if (doc.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], .g-recaptcha, .h-captcha') ||
                             lower.includes('verify you are human') || lower.includes('i am not a robot')) {
@@ -167,10 +210,13 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                             const qCandidates = Array.from(doc.querySelectorAll('h1, h2, h3, h4, legend, .question, [class*="question"], p, label'))
                                 .map(el => (el.innerText || '').trim())
                                 .filter(t => t.length > 8 && t.length < 300);
-                            question = qCandidates.find(t => t.includes('?')) || qCandidates[0] || '';
+                            question = qCandidates.find(t => t.includes('?')) || '';
+                            if (!question && doc.querySelector('input[type="radio"], input[type="checkbox"], [role="radio"], [role="checkbox"]')) {
+                                question = qCandidates[0] || '';
+                            }
                         }
 
-                        const optEls = Array.from(doc.querySelectorAll('label, [role="radio"], [role="checkbox"], button, .option, [class*="option"], [class*="answer"], select option'));
+                        const optEls = Array.from(doc.querySelectorAll('label, [role="radio"], [role="checkbox"], .option, [class*="option"], [class*="answer"], select option'));
                         for (const el of optEls) {
                             const t = (el.innerText || el.textContent || '').trim();
                             if (t.length > 0 && t.length < 120 && t !== question && !navWords.includes(t.toLowerCase())) {
@@ -182,15 +228,25 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                             hasTextInput = true;
                         }
 
+                        const startEls = Array.from(doc.querySelectorAll('button, a, div[onclick], [class*="survey-card"], [class*="surveyCard"]'));
+                        for (const el of startEls) {
+                            const t = (el.innerText || '').trim().toLowerCase();
+                            if (t.includes('start survey') || t.includes('take survey') || t === 'start' ||
+                                (t.includes('min') && (t.includes('pts') || t.includes('coin') || t.includes('cpx') || t.includes('$')))) {
+                                hasStartSurveyButton = true;
+                                break;
+                            }
+                        }
+
                         const links = Array.from(doc.querySelectorAll('a[href]'))
                             .map(a => a.href)
                             .filter(href => href && href.startsWith('http') && (
                                 href.toLowerCase().includes('survey') ||
-                                href.toLowerCase().includes('offer') ||
-                                href.toLowerCase().includes('earn')
+                                href.toLowerCase().includes('wall') ||
+                                href.toLowerCase().includes('offer')
                             ));
                         for (const l of links) {
-                            if (!surveyLinks.includes(l)) surveyLinks.push(l);
+                            if (!surveyLinks.includes(l) && l !== window.location.href) surveyLinks.push(l);
                         }
                     }
 
@@ -202,7 +258,9 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                         question: question,
                         options: options.slice(0, 15),
                         hasTextInput: hasTextInput,
-                        surveyLinks: surveyLinks.slice(0, 5)
+                        surveyLinks: surveyLinks.slice(0, 5),
+                        iframeUrls: iframeUrls.slice(0, 3),
+                        hasStartSurveyButton: hasStartSurveyButton
                     });
                 } catch (e) {
                     return JSON.stringify({ url: window.location.href || '', error: String(e) });
@@ -232,6 +290,12 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                     for (i in 0 until linksJson.length()) add(linksJson.getString(i))
                 }
             }
+            val iframesJson = obj.optJSONArray("iframeUrls")
+            val iframes = buildList {
+                if (iframesJson != null) {
+                    for (i in 0 until iframesJson.length()) add(iframesJson.getString(i))
+                }
+            }
             val q = obj.optString("question", "")
             val url = obj.optString("url", "")
             WebPageSnapshot(
@@ -243,9 +307,30 @@ class WebSurveyAgent(private val gson: Gson = Gson()) {
                 options = opts,
                 hasTextInput = obj.optBoolean("hasTextInput", false),
                 surveyLinks = links,
-                pageHash = "$url|$q|${opts.joinToString("|")}".hashCode()
+                iframeUrls = iframes,
+                hasStartSurveyButton = obj.optBoolean("hasStartSurveyButton", false),
+                pageHash = "$url|$q|${opts.joinToString("|")}|${iframes.joinToString("|")}".hashCode()
             )
         }.getOrNull()
+    }
+
+    private suspend fun clickStartSurveyInDom(webView: WebView): Boolean {
+        val js = """
+            (function() {
+                try {
+                    const els = Array.from(document.querySelectorAll('button, a, div[onclick], [class*="survey-card"], [class*="surveyCard"]'));
+                    const match = els.find(el => {
+                        const t = (el.innerText || '').trim().toLowerCase();
+                        return t.includes('start survey') || t.includes('take survey') || t === 'start' ||
+                            (t.includes('min') && (t.includes('pts') || t.includes('coin') || t.includes('$')));
+                    });
+                    if (!match) return false;
+                    match.click();
+                    return true;
+                } catch (e) { return false; }
+            })();
+        """.trimIndent()
+        return evalJs(webView, js) == "true"
     }
 
     private suspend fun applyAnswerInDom(webView: WebView, answer: String, isTextInput: Boolean): Boolean {

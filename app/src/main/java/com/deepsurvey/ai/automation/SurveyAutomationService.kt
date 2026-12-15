@@ -121,6 +121,12 @@ class SurveyAutomationService : Service() {
             return
         }
 
+        // Never treat a browser URL bar as a survey question
+        if (questionText.startsWith("http://") || questionText.startsWith("https://")) {
+            _state.value = AutomationState.SCANNING
+            return
+        }
+
         if (hasCaptcha) {
             lastAnalyzedHash = contentHash
             _state.value = AutomationState.WAITING_USER

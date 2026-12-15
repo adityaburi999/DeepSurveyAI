@@ -42,7 +42,7 @@ fun LogsScreen(viewModel: MainViewModel) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Structured Logs", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Activity Logs", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = { viewModel.clearLogs() }) {
                 Text("Clear")
             }
