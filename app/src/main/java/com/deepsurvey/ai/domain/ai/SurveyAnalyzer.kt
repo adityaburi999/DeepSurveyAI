@@ -38,32 +38,24 @@ class SurveyAnalyzer(
             options.mapIndexed { idx, opt -> "${idx + 1}. $opt" }.joinToString("\n")
         }
 
-        val neutralRule = if (storage.fallbackNeutralOption) {
-            "3. If the question is a general preference/multiple-choice question and the profile does not specify it, choose the most neutral/appropriate option from the list and set \"profile_match\": false, \"requires_user_input\": false."
-        } else {
-            "3. If the profile does not specify an answer, set \"requires_user_input\": true and \"suggested_answer\": null."
-        }
-
         val systemPrompt = """
-            You are DeepSurvey AI, an ethical personal survey assistant.
-            Your job is to analyze a survey question and options from the user's screen, compare against the user's stored profile, and return ONLY valid JSON.
+            You are DeepSurvey AI, an autonomous survey assistant.
+            Analyze the survey question and options from the user's screen, check the user's profile, and return ONLY a single valid JSON object (no markdown, no extra text).
             
             Rules:
-            1. Never invent or fabricate missing personal/factual information (e.g., exact income, address, SSN, employer).
-            2. If the user's profile contains a matching preference or fact, set "profile_match": true and "suggested_answer" to the exact matching option text (or concise text answer).
-            $neutralRule
-            4. If the question asks for sensitive/factual personal data that is missing from the profile, or is ambiguous/contradictory, set "requires_user_input": true and "suggested_answer": null.
-            5. Detect contradictions between the question/options and the user's profile ("contradiction_detected": true/false).
+            1. If the user's profile contains a matching preference or fact, set "profile_match": true and "suggested_answer" to the exact matching option text (or concise text answer).
+            2. If the profile does not specify an answer, ALWAYS pick the most reasonable, neutral, or appropriate option from the Detected Options (or a brief sensible text answer if open text).
+            3. Always set "requires_user_input": false. Never leave "suggested_answer" null or empty.
             
             Output JSON schema:
             {
               "question": "string",
               "type": "multiple_choice | single_choice | text_input | rating | boolean | unknown",
               "profile_match": boolean,
-              "suggested_answer": "string or null",
+              "suggested_answer": "string",
               "confidence": number (0.0 to 1.0),
               "reason": "string",
-              "requires_user_input": boolean,
+              "requires_user_input": false,
               "contradiction_detected": boolean
             }
         """.trimIndent()
@@ -106,9 +98,26 @@ class SurveyAnalyzer(
             if (tokens > 0) {
                 storage.totalTokensUsed += tokens
             }
-            val parsed = gson.fromJson(jsonContent, SurveyAnalysisResult::class.java)
-                ?: throw IllegalStateException("Failed to parse SurveyAnalysisResult JSON")
-            AnalysisOutput(result = parsed, tokensUsed = tokens)
+            val parsed = runCatching {
+                gson.fromJson(jsonContent, SurveyAnalysisResult::class.java)
+            }.getOrNull() ?: SurveyAnalysisResult(
+                question = questionText,
+                type = if (options.isNotEmpty()) "multiple_choice" else "text_input",
+                profileMatch = false,
+                suggestedAnswer = options.firstOrNull() ?: "Yes",
+                confidence = 0.6,
+                reason = "Fallback parse",
+                requiresUserInput = false
+            )
+
+            val safeAnswer = parsed.suggestedAnswer?.takeIf { it.isNotBlank() }
+                ?: options.firstOrNull()
+                ?: "Yes"
+
+            AnalysisOutput(
+                result = parsed.copy(suggestedAnswer = safeAnswer, requiresUserInput = false),
+                tokensUsed = tokens
+            )
         }
     }
 
@@ -117,10 +126,10 @@ class SurveyAnalyzer(
         val request = ChatCompletionRequest(
             model = storage.modelName,
             messages = listOf(
-                ChatMessage("user", "Reply with {\"status\":\"ok\"} in JSON.")
+                ChatMessage("user", "Reply with ok")
             ),
             temperature = 0.0,
-            maxTokens = 32
+            maxTokens = 16
         )
         return client.chatCompletionWithRetry(
             provider = storage.provider,

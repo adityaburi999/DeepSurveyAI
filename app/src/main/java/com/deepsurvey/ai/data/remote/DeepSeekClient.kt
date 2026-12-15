@@ -87,6 +87,11 @@ class DeepSeekClient(private val gson: Gson = Gson()) {
                     httpRequestBuilder.header("Authorization", "Bearer $apiKey")
                 }
 
+                if (provider == AiProvider.OPENROUTER) {
+                    httpRequestBuilder.header("HTTP-Referer", "https://github.com/adityaburi999/DeepSurveyAI")
+                    httpRequestBuilder.header("X-Title", "DeepSurvey AI")
+                }
+
                 val response = withContext(Dispatchers.IO) {
                     okHttpClient.newCall(httpRequestBuilder.build()).execute()
                 }

@@ -7,6 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
@@ -15,6 +18,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -24,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deepsurvey.ai.automation.HourlySurveyWorker
@@ -81,13 +86,34 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { innerPadding ->
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(innerPadding)) {
-                        when (selectedTab) {
-                            0 -> DashboardScreen(vm)
-                            1 -> BrowserScreen()
-                            2 -> ProfileScreen(vm)
-                            3 -> LogsScreen(vm)
-                            4 -> SettingsScreen(vm)
+                    Box(
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .fillMaxSize()
+                    ) {
+                        // Keep BrowserScreen mounted at all times so switching tabs never refreshes or stops it
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (selectedTab == 1) 1f else 0f)
+                        ) {
+                            BrowserScreen()
+                        }
+
+                        if (selectedTab != 1) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .zIndex(2f)
+                                    .background(MaterialTheme.colorScheme.background)
+                            ) {
+                                when (selectedTab) {
+                                    0 -> DashboardScreen(vm)
+                                    2 -> ProfileScreen(vm)
+                                    3 -> LogsScreen(vm)
+                                    4 -> SettingsScreen(vm)
+                                }
+                            }
                         }
                     }
                 }

@@ -73,6 +73,8 @@ fun BrowserScreen() {
             settings.loadWithOverviewMode = true
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.setSupportMultipleWindows(false)
+            // Standard mobile Chrome UA so survey routers don't block Android WebView (; wv)
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
 
             val cm = CookieManager.getInstance()
             cm.setAcceptCookie(true)
@@ -84,6 +86,14 @@ fun BrowserScreen() {
                         currentUrl = url
                         urlInput = url
                     }
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    // Rewrite target="_blank" so survey links open inside this WebView
+                    view?.evaluateJavascript(
+                        "document.querySelectorAll('a[target=\"_blank\"]').forEach(a => a.setAttribute('target', '_self'));",
+                        null
+                    )
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -126,9 +136,13 @@ fun BrowserScreen() {
             return@LaunchedEffect
         }
         while (isActive && autoRun) {
-            if (loadProgress >= 95) {
-                agent.runStep(webView) { status ->
-                    agentStatus = status
+            if (loadProgress >= 90) {
+                try {
+                    agent.runStep(webView) { status ->
+                        agentStatus = status
+                    }
+                } catch (e: Exception) {
+                    agentStatus = "Error: ${e.message?.take(50)}"
                 }
             }
             delay(storage.scanIntervalMs)

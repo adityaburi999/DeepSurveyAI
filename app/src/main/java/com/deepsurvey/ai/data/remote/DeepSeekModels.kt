@@ -7,7 +7,7 @@ data class ChatCompletionRequest(
     val messages: List<ChatMessage>,
     val temperature: Double = 0.2,
     @SerializedName("max_tokens") val maxTokens: Int = 512,
-    @SerializedName("response_format") val responseFormat: ResponseFormat? = ResponseFormat("json_object")
+    @SerializedName("response_format") val responseFormat: ResponseFormat? = null
 )
 
 data class ResponseFormat(

@@ -35,20 +35,8 @@ class DeepSurveyApp : Application() {
         deepSeekClient = DeepSeekClient()
         analyzer = SurveyAnalyzer(deepSeekClient, storage)
         createNotificationChannels()
-        seedStarterQuestionsIfNeeded()
         if (storage.hourlyCheckEnabled) {
             HourlySurveyWorker.schedule(this)
-        }
-    }
-
-    private fun seedStarterQuestionsIfNeeded() {
-        if (storage.starterQuestionsSeeded) return
-        appScope.launch {
-            val dao = database.pendingQuestionDao()
-            if (dao.count() == 0) {
-                dao.insertAll(ProfileDatabase.STARTER_QUESTIONS)
-            }
-            storage.starterQuestionsSeeded = true
         }
     }
 

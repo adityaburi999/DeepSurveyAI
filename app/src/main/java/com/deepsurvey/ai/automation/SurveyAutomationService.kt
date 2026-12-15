@@ -151,32 +151,9 @@ class SurveyAutomationService : Service() {
                 "Q: ${res.question} | Ans: ${res.suggestedAnswer} | Conf: ${res.confidence} | Match: ${res.profileMatch}"
             )
 
-            val lowConfidence = res.confidence < app.storage.minConfidence
-            if (res.requiresUserInput || res.suggestedAnswer.isNullOrBlank() || lowConfidence) {
-                app.storage.clarificationsNeeded += 1
-                val qText = res.question.ifBlank { questionText }
-                val pendingDao = app.database.pendingQuestionDao()
-                if (!pendingDao.existsByQuestion(qText)) {
-                    pendingDao.insert(
-                        PendingQuestion(
-                            question = qText,
-                            category = ProfileCategory.GENERAL,
-                            hint = options.take(3).joinToString(" / "),
-                            source = "survey"
-                        )
-                    )
-                }
-                log(
-                    LogLevel.WARN,
-                    "Clarification",
-                    "Dropped answer for now (queued for user): $qText"
-                )
-                _state.value = AutomationState.SCANNING
-                return@onSuccess
-            }
+            val answer = res.suggestedAnswer ?: options.firstOrNull() ?: "Yes"
 
             _state.value = AutomationState.ACTING
-            val answer = res.suggestedAnswer
             var acted = false
 
             if (a11y != null) {

@@ -32,7 +32,6 @@ fun DashboardScreen(viewModel: MainViewModel) {
     val automationState by viewModel.automationState.collectAsState()
     val a11yConnected by viewModel.accessibilityConnected.collectAsState()
     val errorLogs by viewModel.errorLogs.collectAsState()
-    val pendingQuestions by viewModel.pendingQuestions.collectAsState()
 
     val isRunning = automationState != AutomationState.IDLE
 
@@ -82,29 +81,6 @@ fun DashboardScreen(viewModel: MainViewModel) {
                         OutlinedButton(onClick = { viewModel.testAiConnection() }) {
                             Text("Test AI")
                         }
-                    }
-                }
-            }
-        }
-
-        if (pendingQuestions.isNotEmpty()) {
-            item(key = "pending_banner") {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            "${pendingQuestions.size} Questions Waiting in Profile",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Open the Profile tab to answer them so the AI can use them in future surveys.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
