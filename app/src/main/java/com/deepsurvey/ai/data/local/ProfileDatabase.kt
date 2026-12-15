@@ -24,13 +24,14 @@ class Converters {
 }
 
 @Database(
-    entities = [ProfileEntry::class, SurveyLog::class],
-    version = 1,
+    entities = [ProfileEntry::class, PendingQuestion::class, SurveyLog::class],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class ProfileDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
+    abstract fun pendingQuestionDao(): PendingQuestionDao
     abstract fun logDao(): LogDao
 
     companion object {
@@ -43,8 +44,74 @@ abstract class ProfileDatabase : RoomDatabase() {
                     context.applicationContext,
                     ProfileDatabase::class.java,
                     "deepsurvey_ai.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
+
+        val STARTER_QUESTIONS = listOf(
+            PendingQuestion(
+                question = "Age Range",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. 25-34",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Gender",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. Male / Female / Non-binary / Prefer not to say",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Country & State/Region",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. India, Maharashtra",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Employment Status & Industry",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. Full-time, Software / IT",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Education Level",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. Bachelor's Degree",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Annual Household Income Range",
+                category = ProfileCategory.FACTUAL,
+                hint = "e.g. $50,000 - $75,000",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Primary Shopping Categories",
+                category = ProfileCategory.SHOPPING,
+                hint = "e.g. Electronics, Groceries, Apparel",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Online vs In-Store Shopping Preference",
+                category = ProfileCategory.SHOPPING,
+                hint = "e.g. Mostly online (Amazon, Flipkart)",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Primary Smartphone & OS",
+                category = ProfileCategory.TECHNOLOGY,
+                hint = "e.g. Android",
+                source = "starter"
+            ),
+            PendingQuestion(
+                question = "Favorite Streaming & Entertainment",
+                category = ProfileCategory.ENTERTAINMENT,
+                hint = "e.g. YouTube, Netflix, Gaming",
+                source = "starter"
+            )
+        )
     }
 }

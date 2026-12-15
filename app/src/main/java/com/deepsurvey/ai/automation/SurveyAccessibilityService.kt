@@ -20,6 +20,8 @@ data class ScreenSnapshot(
 
 class SurveyAccessibilityService : AccessibilityService() {
 
+    private var lastEventTimeMs = 0L
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -28,6 +30,15 @@ class SurveyAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        val pkg = event.packageName?.toString().orEmpty()
+        if (pkg == packageName) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastEventTimeMs < 500L && event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            return
+        }
+        lastEventTimeMs = now
+
         val root = rootInActiveWindow ?: return
         val texts = mutableListOf<String>()
         val clickableTexts = mutableListOf<String>()

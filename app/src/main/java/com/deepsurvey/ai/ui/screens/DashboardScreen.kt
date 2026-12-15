@@ -32,6 +32,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
     val automationState by viewModel.automationState.collectAsState()
     val a11yConnected by viewModel.accessibilityConnected.collectAsState()
     val errorLogs by viewModel.errorLogs.collectAsState()
+    val pendingQuestions by viewModel.pendingQuestions.collectAsState()
 
     val isRunning = automationState != AutomationState.IDLE
 
@@ -41,7 +42,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "header") {
             Text(
                 text = "DeepSurvey AI",
                 style = MaterialTheme.typography.headlineMedium,
@@ -54,7 +55,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
             )
         }
 
-        item {
+        item(key = "automation_card") {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -86,35 +87,58 @@ fun DashboardScreen(viewModel: MainViewModel) {
             }
         }
 
-        item {
+        if (pendingQuestions.isNotEmpty()) {
+            item(key = "pending_banner") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            "${pendingQuestions.size} Questions Waiting in Profile",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Open the Profile tab to answer them so the AI can use them in future surveys.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "row_ai") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                StatCard("AI Connection", metrics.aiStatus, Modifier.weight(1f))
+                StatCard("AI Provider", "${metrics.providerName}\n${metrics.aiStatus}", Modifier.weight(1f))
                 StatCard("Model", metrics.modelName, Modifier.weight(1f))
             }
         }
 
-        item {
+        item(key = "row_surveys") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 StatCard("Surveys Detected", metrics.surveysDetected.toString(), Modifier.weight(1f))
                 StatCard("Questions Analyzed", metrics.questionsAnalyzed.toString(), Modifier.weight(1f))
             }
         }
 
-        item {
+        item(key = "row_tokens") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                StatCard("Needs Clarification", metrics.clarificationsNeeded.toString(), Modifier.weight(1f))
+                StatCard("Dropped / Queued", metrics.clarificationsNeeded.toString(), Modifier.weight(1f))
                 StatCard("API Tokens Used", metrics.totalTokensUsed.toString(), Modifier.weight(1f))
             }
         }
 
-        item {
+        item(key = "row_perms") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 StatCard("Shizuku", if (metrics.shizukuReady) "Authorized" else "Not Ready", Modifier.weight(1f))
                 StatCard("Accessibility", if (a11yConnected) "Connected" else "Disabled", Modifier.weight(1f))
             }
         }
 
-        item {
+        item(key = "err_header") {
             Text(
                 text = "Recent Errors (${errorLogs.size})",
                 style = MaterialTheme.typography.titleMedium,
@@ -123,7 +147,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
         }
 
         if (errorLogs.isEmpty()) {
-            item {
+            item(key = "no_err") {
                 Text(
                     text = "No errors recorded.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -131,7 +155,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
                 )
             }
         } else {
-            items(errorLogs.take(5)) { log ->
+            items(errorLogs.take(5), key = { it.id }) { log ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer glowing ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3.5"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Inner AI node circle -->
+    <path
+        android:fillColor="#1E293B"
+        android:strokeColor="#818CF8"
+        android:strokeWidth="2.5"
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z" />
+    <!-- Survey Checkmark + Spark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41,54 L50,63 L67,44" />
+    <!-- AI Accent Dot -->
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M73,33 A4,4 0 1,1 72.99,33 Z" />
+</vector>

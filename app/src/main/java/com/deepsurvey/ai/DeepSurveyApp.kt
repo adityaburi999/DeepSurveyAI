@@ -8,8 +8,14 @@ import com.deepsurvey.ai.data.local.ProfileDatabase
 import com.deepsurvey.ai.data.local.SecureStorage
 import com.deepsurvey.ai.data.remote.DeepSeekClient
 import com.deepsurvey.ai.domain.ai.SurveyAnalyzer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class DeepSurveyApp : Application() {
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     lateinit var database: ProfileDatabase
         private set
@@ -28,6 +34,18 @@ class DeepSurveyApp : Application() {
         deepSeekClient = DeepSeekClient()
         analyzer = SurveyAnalyzer(deepSeekClient, storage)
         createNotificationChannels()
+        seedStarterQuestionsIfNeeded()
+    }
+
+    private fun seedStarterQuestionsIfNeeded() {
+        if (storage.starterQuestionsSeeded) return
+        appScope.launch {
+            val dao = database.pendingQuestionDao()
+            if (dao.count() == 0) {
+                dao.insertAll(ProfileDatabase.STARTER_QUESTIONS)
+            }
+            storage.starterQuestionsSeeded = true
+        }
     }
 
     private fun createNotificationChannels() {

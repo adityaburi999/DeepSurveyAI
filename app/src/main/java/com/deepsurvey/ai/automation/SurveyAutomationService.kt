@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import com.deepsurvey.ai.DeepSurveyApp
 import com.deepsurvey.ai.MainActivity
 import com.deepsurvey.ai.data.local.LogLevel
+import com.deepsurvey.ai.data.local.PendingQuestion
+import com.deepsurvey.ai.data.local.ProfileCategory
 import com.deepsurvey.ai.data.local.SurveyLog
 import com.deepsurvey.ai.domain.ocr.ScreenOcrEngine
 import kotlinx.coroutines.CoroutineScope
@@ -69,8 +71,8 @@ class SurveyAutomationService : Service() {
                     _state.value = AutomationState.ERROR
                     log(LogLevel.ERROR, "Automation", "Cycle error: ${e.message}")
                 }
-                // Battery-conscious interval
-                delay(2500L)
+                // Battery-conscious configurable interval
+                delay(DeepSurveyApp.instance.storage.scanIntervalMs)
             }
         }
     }
@@ -85,8 +87,8 @@ class SurveyAutomationService : Service() {
         var contentHash = 0
         var hasCaptcha = false
 
-        // 1. Prefer Accessibility snapshot if available and non-empty
-        if (snapshot != null && snapshot.texts.isNotEmpty() && snapshot.packageName != packageName) {
+        // 1. Prefer Accessibility snapshot if enabled, available, and non-empty
+        if (app.storage.preferAccessibility && snapshot != null && snapshot.texts.isNotEmpty() && snapshot.packageName != packageName) {
             contentHash = snapshot.contentHash
             if (contentHash == lastAnalyzedHash) return
 
@@ -149,12 +151,25 @@ class SurveyAutomationService : Service() {
                 "Q: ${res.question} | Ans: ${res.suggestedAnswer} | Conf: ${res.confidence} | Match: ${res.profileMatch}"
             )
 
-            if (res.requiresUserInput || res.suggestedAnswer.isNullOrBlank()) {
+            val lowConfidence = res.confidence < app.storage.minConfidence
+            if (res.requiresUserInput || res.suggestedAnswer.isNullOrBlank() || lowConfidence) {
                 app.storage.clarificationsNeeded += 1
+                val qText = res.question.ifBlank { questionText }
+                val pendingDao = app.database.pendingQuestionDao()
+                if (!pendingDao.existsByQuestion(qText)) {
+                    pendingDao.insert(
+                        PendingQuestion(
+                            question = qText,
+                            category = ProfileCategory.GENERAL,
+                            hint = options.take(3).joinToString(" / "),
+                            source = "survey"
+                        )
+                    )
+                }
                 log(
                     LogLevel.WARN,
                     "Clarification",
-                    "Dropped answer for now (ask user later): ${res.question}"
+                    "Dropped answer for now (queued for user): $qText"
                 )
                 _state.value = AutomationState.SCANNING
                 return@onSuccess
@@ -172,8 +187,10 @@ class SurveyAutomationService : Service() {
                 }
 
                 if (acted && app.storage.autoClickNext) {
-                    delay(600L)
+                    delay(app.storage.actionDelayMs)
                     NEXT_BUTTON_LABELS.firstOrNull { label -> a11y.clickNodeByText(label) }
+                } else if (!acted && app.storage.autoScroll) {
+                    a11y.scrollForward()
                 }
             }
 

@@ -12,8 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -24,6 +27,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.deepsurvey.ai.data.local.PendingQuestion
 import com.deepsurvey.ai.data.local.ProfileCategory
 import com.deepsurvey.ai.data.local.ProfileEntry
 import com.deepsurvey.ai.ui.viewmodel.MainViewModel
@@ -46,6 +51,7 @@ import com.deepsurvey.ai.ui.viewmodel.MainViewModel
 @Composable
 fun ProfileScreen(viewModel: MainViewModel) {
     val entries by viewModel.profileEntries.collectAsState()
+    val pendingQuestions by viewModel.pendingQuestions.collectAsState()
     var showDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<ProfileEntry?>(null) }
 
@@ -66,25 +72,64 @@ fun ProfileScreen(viewModel: MainViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                Text("Personal Profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Personal Profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Stored locally. Used by AI to answer surveys truthfully.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(onClick = { viewModel.reseedStarterQuestions() }) {
+                        Text("Add Core Qs")
+                    }
+                }
+            }
+
+            if (pendingQuestions.isNotEmpty()) {
+                item(key = "pending_header") {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Questions for You (${pendingQuestions.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                items(pendingQuestions, key = { "pq_${it.id}" }) { pq ->
+                    PendingQuestionCard(
+                        question = pq,
+                        onSave = { ans -> viewModel.answerPendingQuestion(pq, ans) },
+                        onDismiss = { viewModel.dismissPendingQuestion(pq) }
+                    )
+                }
+            }
+
+            item(key = "saved_header") {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Stored locally. DeepSeek uses this to answer surveys truthfully.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Saved Profile Info (${entries.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(4.dp))
             }
 
             if (entries.isEmpty()) {
-                item {
+                item(key = "empty_entries") {
                     Text(
-                        "No profile entries yet. Tap + to add preferences or factual info.",
+                        "No saved profile entries yet. Answer questions above or tap + to add.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
-                items(entries, key = { it.id }) { entry ->
+                items(entries, key = { "pe_${it.id}" }) { entry ->
                     Card(
                         onClick = {
                             editingEntry = entry
@@ -127,6 +172,58 @@ fun ProfileScreen(viewModel: MainViewModel) {
                 showDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun PendingQuestionCard(
+    question: PendingQuestion,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var answer by remember(question.id) { mutableStateOf("") }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (question.source == "survey") "From Survey • ${question.category.displayName}"
+                    else "Important • ${question.category.displayName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Dismiss")
+                }
+            }
+            Text(question.question, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = answer,
+                    onValueChange = { answer = it },
+                    placeholder = { Text(question.hint.ifBlank { "Your answer..." }) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { onSave(answer) },
+                    enabled = answer.isNotBlank()
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = "Save")
+                }
+            }
+        }
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +30,7 @@ import java.util.Locale
 @Composable
 fun LogsScreen(viewModel: MainViewModel) {
     val logs by viewModel.recentLogs.collectAsState()
-    val formatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -60,13 +61,14 @@ fun LogsScreen(viewModel: MainViewModel) {
                     LogLevel.AI_DECISION -> MaterialTheme.colorScheme.primary
                     LogLevel.INFO -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
+                val timeStr = remember(log.timestamp) { formatter.format(Date(log.timestamp)) }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            "${formatter.format(Date(log.timestamp))} • [${log.level}] ${log.tag}",
+                            "$timeStr • [${log.level}] ${log.tag}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color
                         )

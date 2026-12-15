@@ -1,5 +1,6 @@
 package com.deepsurvey.ai.data.local
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,6 +12,7 @@ enum class ProfileCategory(val displayName: String) {
     FACTUAL("Factual Info")
 }
 
+@Immutable
 @Entity(tableName = "profile_entries")
 data class ProfileEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -20,6 +22,17 @@ data class ProfileEntry(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
+@Entity(tableName = "pending_questions")
+data class PendingQuestion(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val question: String,
+    val category: ProfileCategory = ProfileCategory.GENERAL,
+    val hint: String = "",
+    val source: String = "starter", // "starter" or "survey"
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 enum class LogLevel {
     INFO,
     WARN,
@@ -27,6 +40,7 @@ enum class LogLevel {
     AI_DECISION
 }
 
+@Immutable
 @Entity(tableName = "survey_logs")
 data class SurveyLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
