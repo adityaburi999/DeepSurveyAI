@@ -169,6 +169,25 @@ class SecureStorage(context: Context) {
         get() = fastPrefs.getBoolean(KEY_STARTER_SEEDED, false)
         set(value) = fastPrefs.edit().putBoolean(KEY_STARTER_SEEDED, value).apply()
 
+    var gameTameUrl: String
+        get() = fastPrefs.getString(KEY_GAMETAME_URL, "https://gametame.com") ?: "https://gametame.com"
+        set(value) = fastPrefs.edit().putString(KEY_GAMETAME_URL, value.trim().ifEmpty { "https://gametame.com" }).apply()
+
+    var gameTameRoutes: String
+        get() = fastPrefs.getString(
+            KEY_GAMETAME_ROUTES,
+            "https://gametame.com,https://gametame.com/surveys,https://gametame.com/offers"
+        ) ?: "https://gametame.com,https://gametame.com/surveys,https://gametame.com/offers"
+        set(value) = fastPrefs.edit().putString(KEY_GAMETAME_ROUTES, value.trim()).apply()
+
+    var hourlyCheckEnabled: Boolean
+        get() = fastPrefs.getBoolean(KEY_HOURLY_CHECK, true)
+        set(value) = fastPrefs.edit().putBoolean(KEY_HOURLY_CHECK, value).apply()
+
+    var webAutoRunEnabled: Boolean
+        get() = fastPrefs.getBoolean(KEY_WEB_AUTO_RUN, false)
+        set(value) = fastPrefs.edit().putBoolean(KEY_WEB_AUTO_RUN, value).apply()
+
     var surveysDetected: Int
         get() = fastPrefs.getInt(KEY_SURVEYS_DETECTED, 0)
         set(value) = fastPrefs.edit().putInt(KEY_SURVEYS_DETECTED, value).apply()
@@ -218,6 +237,10 @@ class SecureStorage(context: Context) {
         private const val KEY_AUTO_SCROLL = "auto_scroll"
         private const val KEY_FALLBACK_NEUTRAL = "fallback_neutral"
         private const val KEY_STARTER_SEEDED = "starter_seeded"
+        private const val KEY_GAMETAME_URL = "gametame_url"
+        private const val KEY_GAMETAME_ROUTES = "gametame_routes"
+        private const val KEY_HOURLY_CHECK = "hourly_check_enabled"
+        private const val KEY_WEB_AUTO_RUN = "web_auto_run_enabled"
         private const val KEY_SURVEYS_DETECTED = "surveys_detected"
         private const val KEY_QUESTIONS_ANALYZED = "questions_analyzed"
         private const val KEY_CLARIFICATIONS_NEEDED = "clarifications_needed"

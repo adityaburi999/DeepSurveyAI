@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -25,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.deepsurvey.ai.automation.HourlySurveyWorker
+import com.deepsurvey.ai.ui.screens.BrowserScreen
 import com.deepsurvey.ai.ui.screens.DashboardScreen
 import com.deepsurvey.ai.ui.screens.LogsScreen
 import com.deepsurvey.ai.ui.screens.ProfileScreen
@@ -49,13 +52,16 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val openBrowser = intent?.getBooleanExtra(HourlySurveyWorker.EXTRA_OPEN_BROWSER, false) == true
+
         setContent {
             DeepSurveyTheme {
                 val vm: MainViewModel = viewModel()
-                var selectedTab by remember { mutableIntStateOf(0) }
+                var selectedTab by remember { mutableIntStateOf(if (openBrowser) 1 else 0) }
 
                 val tabs = listOf(
                     "Dashboard" to Icons.Default.Dashboard,
+                    "GameTame" to Icons.Default.Language,
                     "Profile" to Icons.Default.Person,
                     "Logs" to Icons.Default.List,
                     "Settings" to Icons.Default.Settings
@@ -78,9 +84,10 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(innerPadding)) {
                         when (selectedTab) {
                             0 -> DashboardScreen(vm)
-                            1 -> ProfileScreen(vm)
-                            2 -> LogsScreen(vm)
-                            3 -> SettingsScreen(vm)
+                            1 -> BrowserScreen()
+                            2 -> ProfileScreen(vm)
+                            3 -> LogsScreen(vm)
+                            4 -> SettingsScreen(vm)
                         }
                     }
                 }

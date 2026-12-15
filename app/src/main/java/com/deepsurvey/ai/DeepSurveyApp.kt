@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import com.deepsurvey.ai.automation.HourlySurveyWorker
 import com.deepsurvey.ai.data.local.ProfileDatabase
 import com.deepsurvey.ai.data.local.SecureStorage
 import com.deepsurvey.ai.data.remote.DeepSeekClient
@@ -35,6 +36,9 @@ class DeepSurveyApp : Application() {
         analyzer = SurveyAnalyzer(deepSeekClient, storage)
         createNotificationChannels()
         seedStarterQuestionsIfNeeded()
+        if (storage.hourlyCheckEnabled) {
+            HourlySurveyWorker.schedule(this)
+        }
     }
 
     private fun seedStarterQuestionsIfNeeded() {

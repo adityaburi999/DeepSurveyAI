@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deepsurvey.ai.DeepSurveyApp
 import com.deepsurvey.ai.automation.AutomationState
+import com.deepsurvey.ai.automation.HourlySurveyWorker
 import com.deepsurvey.ai.automation.ShizukuController
 import com.deepsurvey.ai.automation.SurveyAccessibilityService
 import com.deepsurvey.ai.automation.SurveyAutomationService
@@ -56,7 +57,10 @@ data class AdvancedSettingsState(
     val autoClickNext: Boolean = true,
     val autoScroll: Boolean = true,
     val fallbackNeutralOption: Boolean = true,
-    val verboseLogging: Boolean = true
+    val verboseLogging: Boolean = true,
+    val gameTameUrl: String = "https://gametame.com",
+    val gameTameRoutes: String = "https://gametame.com,https://gametame.com/surveys,https://gametame.com/offers",
+    val hourlyCheckEnabled: Boolean = true
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -133,7 +137,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             autoClickNext = storage.autoClickNext,
             autoScroll = storage.autoScroll,
             fallbackNeutralOption = storage.fallbackNeutralOption,
-            verboseLogging = storage.verboseLogging
+            verboseLogging = storage.verboseLogging,
+            gameTameUrl = storage.gameTameUrl,
+            gameTameRoutes = storage.gameTameRoutes,
+            hourlyCheckEnabled = storage.hourlyCheckEnabled
         )
     }
 
@@ -244,6 +251,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             storage.autoScroll = newState.autoScroll
             storage.fallbackNeutralOption = newState.fallbackNeutralOption
             storage.verboseLogging = newState.verboseLogging
+            storage.gameTameUrl = newState.gameTameUrl
+            storage.gameTameRoutes = newState.gameTameRoutes
+            storage.hourlyCheckEnabled = newState.hourlyCheckEnabled
+            if (newState.hourlyCheckEnabled) {
+                HourlySurveyWorker.schedule(app)
+            } else {
+                HourlySurveyWorker.cancel(app)
+            }
             _settingsState.value = newState
             refreshMetricsSync()
         }

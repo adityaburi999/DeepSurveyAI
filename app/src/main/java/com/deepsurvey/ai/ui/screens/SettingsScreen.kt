@@ -73,6 +73,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
     var autoScroll by remember { mutableStateOf(persisted.autoScroll) }
     var fallbackNeutral by remember { mutableStateOf(persisted.fallbackNeutralOption) }
     var verboseLogging by remember { mutableStateOf(persisted.verboseLogging) }
+    var gameTameUrl by remember { mutableStateOf(persisted.gameTameUrl) }
+    var gameTameRoutes by remember { mutableStateOf(persisted.gameTameRoutes) }
+    var hourlyCheckEnabled by remember { mutableStateOf(persisted.hourlyCheckEnabled) }
 
     var providerExpanded by remember { mutableStateOf(false) }
     var savedBanner by remember { mutableStateOf(false) }
@@ -96,6 +99,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
         autoScroll = persisted.autoScroll
         fallbackNeutral = persisted.fallbackNeutralOption
         verboseLogging = persisted.verboseLogging
+        gameTameUrl = persisted.gameTameUrl
+        gameTameRoutes = persisted.gameTameRoutes
+        hourlyCheckEnabled = persisted.hourlyCheckEnabled
     }
 
     Column(
@@ -241,7 +247,28 @@ fun SettingsScreen(viewModel: MainViewModel) {
             SettingToggle("Pick Neutral Option if Profile Missing", fallbackNeutral) { fallbackNeutral = it }
         }
 
-        // 3. OCR & Screen Reading
+        // 3. GameTame In-App Browser & Hourly Schedule
+        SettingsSection("GameTame Browser & Hourly Check") {
+            OutlinedTextField(
+                value = gameTameUrl,
+                onValueChange = { gameTameUrl = it; savedBanner = false },
+                label = { Text("GameTame Home URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = gameTameRoutes,
+                onValueChange = { gameTameRoutes = it; savedBanner = false },
+                label = { Text("Routes to Cycle (comma-separated)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            SettingToggle("Check GameTame Every 1 Hour", hourlyCheckEnabled) {
+                hourlyCheckEnabled = it
+                savedBanner = false
+            }
+        }
+
+        // 4. OCR & Screen Reading
         SettingsSection("OCR & Screen Understanding") {
             SettingToggle("Enable On-Device OCR (ML Kit)", ocrEnabled) { ocrEnabled = it }
             SettingToggle("Prefer Accessibility Tree Over OCR", preferAccessibility) { preferAccessibility = it }
@@ -274,7 +301,10 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         autoClickNext = autoClickNext,
                         autoScroll = autoScroll,
                         fallbackNeutralOption = fallbackNeutral,
-                        verboseLogging = verboseLogging
+                        verboseLogging = verboseLogging,
+                        gameTameUrl = gameTameUrl,
+                        gameTameRoutes = gameTameRoutes,
+                        hourlyCheckEnabled = hourlyCheckEnabled
                     )
                 )
                 savedBanner = true
