@@ -26,10 +26,20 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Decode Persistent Signing Keystore
+        if: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "${{ runner.temp }}/signing.jks"
+          echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/signing.jks" >> $GITHUB_ENV
+
       - name: Run Unit Tests
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload Debug APK Artifact
